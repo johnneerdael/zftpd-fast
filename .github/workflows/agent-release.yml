@@ -61,6 +61,7 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             suffix: .exe
+            rustflags: -C target-feature=+crt-static
           - os: macos-latest
             target: aarch64-apple-darwin
             suffix: ''
@@ -78,6 +79,7 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       TARGET: ${{ matrix.target }}
       SUFFIX: ${{ matrix.suffix }}
+      RUSTFLAGS: ${{ matrix.rustflags || '' }}
     defaults:
       run:
         shell: bash
@@ -119,6 +121,17 @@ jobs:
           cd "$RUNNER_TEMP/rpm-check"
           rpm2cpio "$GITHUB_WORKSPACE"/dist/*.rpm | cpio -id
           ./usr/bin/zftpc --help
+      - name: Verify standalone Windows runtime
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -latest -products '*' -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          if (-not $dumpbin) { throw 'MSVC dependency inspector unavailable' }
+          $imports = & $dumpbin /DEPENDENTS "zftpc/target/$env:TARGET/release/zftpc.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency inspection failed' }
+          $imports
+          if ($imports -match '(VCRUNTIME|MSVCP)[0-9_]*.*\.dll') { throw 'External MSVC runtime dependency remains' }
       - name: Build Chocolatey package
         if: runner.os == 'Windows'
         run: |
