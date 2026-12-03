@@ -27,10 +27,10 @@ a separate workflow also handles publishing a draft later through GitHub.
 ## Windows: Chocolatey
 
 Download the release's `zftpc.VERSION.nupkg` into an otherwise empty directory.
-From an elevated PowerShell in that directory, for example for version 0.1.0:
+From an elevated PowerShell in that directory, for example for version 0.1.1:
 
 ```powershell
-choco install zftpc --version 0.1.0 --source . -y
+choco install zftpc --version 0.1.1 --source . -y
 zftpc --help
 ```
 
@@ -63,9 +63,9 @@ Select `amd64` / `x86_64` for Intel/AMD or `arm64` / `aarch64` for ARM64.
 Download the matching release package, verify it against `SHA256SUMS`, then:
 
 ```sh
-sudo apt install ./zftpc_0.1.0_amd64.deb
+sudo apt install ./zftpc_0.1.1_amd64.deb
 # Fedora / RHEL family:
-sudo dnf install ./zftpc-0.1.0-1.x86_64.rpm
+sudo dnf install ./zftpc-0.1.1-1.x86_64.rpm
 ```
 
 Both packages install `/usr/bin/zftpc` and license documentation. The binary is
@@ -122,3 +122,13 @@ archive. Chocolatey installation/uninstallation and Debian/RPM package smoke
 tests passed on their native runners. The Windows import check confirmed the
 release needs no separate MSVC runtime DLL. These checks do not constitute a
 PS5 hardware test or a third-party package-catalog submission.
+
+## Stable payload filenames in 0.1.1
+
+[Release 0.1.1](https://github.com/johnneerdael/zftpd-fast/releases/tag/zftpc-v0.1.1)
+uses `zftpd-fast.elf` and `zftpd-fast.bin`. Its
+[release workflow](https://github.com/johnneerdael/zftpd-fast/actions/runs/47229138866)
+and [server/client CI](https://github.com/johnneerdael/zftpd-fast/actions/runs/47229141120)
+passed. All 18 assets were downloaded anonymously and checked against the
+checksum inventory; both `releases/latest/download/` payload URLs returned the
+verified PS5 files. This change affects release filenames only.
