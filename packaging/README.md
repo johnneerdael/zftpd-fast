@@ -10,7 +10,7 @@ automatically.
 
 ## macOS and Linux: Homebrew
 
-After the first public release:
+Install the published release:
 
 ```sh
 brew tap johnneerdael/zftpd-fast https://github.com/johnneerdael/zftpd-fast.git
@@ -104,3 +104,16 @@ Failed jobs prevent publication. An interrupted draft can be retried; an existin
 public release is never overwritten. Publishing a reviewed draft in the UI
 triggers the separate tap workflow. No third-party catalog PR or package submission
 is sent automatically.
+
+## Verified release 0.1.0
+
+[Release 0.1.0](https://github.com/johnneerdael/zftpd-fast/releases/tag/zftpc-v0.1.0)
+is public. The [release workflow](https://github.com/johnneerdael/zftpd-fast/actions/runs/47226725733)
+and [server/client checks](https://github.com/johnneerdael/zftpd-fast/actions/runs/47226727436)
+passed. All 18 assets were downloaded without authentication; all 17 inventory
+hashes, the WinGet schema, tag provenance and PS5 ELF identity were verified.
+Homebrew installation and its formula test passed on Linux using the published
+archive. Chocolatey installation/uninstallation and Debian/RPM package smoke
+tests passed on their native runners. The Windows import check confirmed the
+release needs no separate MSVC runtime DLL. These checks do not constitute a
+PS5 hardware test or a third-party package-catalog submission.
