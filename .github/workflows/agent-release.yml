@@ -206,7 +206,8 @@ jobs:
         run: |
           set -euo pipefail
           python -m pip install jsonschema
-          curl -fL --retry 3 -o "$RUNNER_TEMP/winget-schema.json" https://aka.ms/winget-manifest.singleton.1.9.0.schema.json
+          curl -fL --retry 3 -o "$RUNNER_TEMP/winget-schema.json" https://raw.githubusercontent.com/microsoft/winget-cli/794d29b57265de6508aae1fefb41839b7e7a1006/schemas/JSON/manifests/v1.9.0/manifest.singleton.1.9.0.json
+          echo "4cd11e1f34480c71d0454e35acfa5c151fe91059fc1265726facc8f3c8d30d3a  $RUNNER_TEMP/winget-schema.json" | sha256sum -c -
           python - "$RUNNER_TEMP/winget-schema.json" <<'PY'
           import json, sys, jsonschema
           jsonschema.validate(json.load(open('dist/JohnNeerdael.zftpc.yaml')), json.load(open(sys.argv[1])))
