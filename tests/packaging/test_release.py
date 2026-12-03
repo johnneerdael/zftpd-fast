@@ -34,7 +34,7 @@ class ReleaseTests(unittest.TestCase):
             with tarfile.open(linux) as archive:
                 self.assertEqual(archive.getmember('zftpc').mode,0o755)
             for suffix in ('elf','bin'):
-                (dist/f'zftpd-fast-ps5-v0.1.0.{suffix}').write_bytes(b'payload '+suffix.encode())
+                (dist/f'zftpd-fast.{suffix}').write_bytes(b'payload '+suffix.encode())
             packages=['zftpc.0.1.0.nupkg','zftpc_0.1.0_amd64.deb','zftpc_0.1.0_arm64.deb',
                       'zftpc-0.1.0-1.x86_64.rpm','zftpc-0.1.0-1.aarch64.rpm']
             for package in packages: (dist/package).write_bytes(b'package fixture')

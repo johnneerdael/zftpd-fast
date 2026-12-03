@@ -132,7 +132,7 @@ def metadata(args):
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+',args.repo): raise ValueError('repo must be owner/name')
     files = {target: args.dist/archive_name(args.version,target) for target in TARGETS}
     required = [*files.values(),
-        *(args.dist/f'zftpd-fast-ps5-v{args.version}.{ext}' for ext in ('elf','bin')),
+        *(args.dist/f'zftpd-fast.{ext}' for ext in ('elf','bin')),
         args.dist/f'zftpc.{args.version}.nupkg',
         *(args.dist/f'zftpc_{args.version}_{arch}.deb' for arch in ('amd64','arm64')),
         *(args.dist/f'zftpc-{args.version}-1.{arch}.rpm' for arch in ('x86_64','aarch64'))]

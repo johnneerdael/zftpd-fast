@@ -75,10 +75,15 @@ and install `zftpc` into `~/.local/bin`, or use the Homebrew tap above.
 
 ## PS5 ELF and bin
 
-The same release contains `zftpd-fast-ps5-vVERSION.elf` and
-`zftpd-fast-ps5-vVERSION.bin`. They are built from the release commit with the
+The same release contains `zftpd-fast.elf` and
+`zftpd-fast.bin`. They are built from the release commit with the
 SHA-256-pinned PacBrew payload SDK bundle v0.40.2, HTTP disabled and the optional
 console network filter disabled. Both include SHA-256, FTPMC and Mode B.
+The payload filenames stay unchanged between releases. Permanent latest-release
+links are [zftpd-fast.elf](https://github.com/johnneerdael/zftpd-fast/releases/latest/download/zftpd-fast.elf)
+and [zftpd-fast.bin](https://github.com/johnneerdael/zftpd-fast/releases/latest/download/zftpd-fast.bin).
+The release tag and checksum identify the version.
+
 Use your existing payload loader. Desktop packages do not start a server or
 change anything on the console. Hardware validation and performance measurement
 are separate from compiling the payload.

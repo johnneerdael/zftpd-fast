@@ -8,7 +8,7 @@ on:
       version:
         description: Stable version matching zftpc/Cargo.toml (without v)
         required: true
-        default: '0.1.0'
+        default: '0.1.1'
       draft:
         description: Keep release as a draft for review
         type: boolean
@@ -182,8 +182,8 @@ jobs:
           set -euo pipefail
           make TARGET=ps5 ENABLE_ZHTTPD=0 ENABLE_PS5_NET_FILTER=0 ARTIFACT_PREFIX=zftpd-fast -j4
           mkdir dist
-          cp build/ps5/release/zftpd-fast-ps5-*.elf "dist/zftpd-fast-ps5-v$VERSION.elf"
-          cp build/ps5/release/zftpd-fast-ps5-*.bin "dist/zftpd-fast-ps5-v$VERSION.bin"
+          cp build/ps5/release/zftpd-fast-ps5-*.elf "dist/zftpd-fast.elf"
+          cp build/ps5/release/zftpd-fast-ps5-*.bin "dist/zftpd-fast.bin"
       - uses: actions/upload-artifact@v4
         with:
           name: release-ps5
