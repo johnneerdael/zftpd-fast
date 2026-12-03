@@ -1,3 +1,13 @@
+# zftpd-fast
+
+Agent-oriented fork of [seregonwar/zftpd](https://github.com/seregonwar/zftpd),
+maintained at [johnneerdael/zftpd-fast](https://github.com/johnneerdael/zftpd-fast).
+Adds raw-file SHA-256 verification, FTPMC striped transfers, RFC 959 Mode B,
+and the cross-platform Rust [`zftpc`](zftpc/) client.
+See [agent transfers](docs/AGENT_TRANSFERS.md) for builds, protocol details,
+verification guarantees and test coverage. Performance numbers below are inherited
+upstream measurements, not measurements of FTPMC or this fork on a PS5.
+
 <div align="center">
 
 <img src="assets/zftpd-logo.png" alt="zftpd" width="75%" />
@@ -11,7 +21,7 @@ Runs anywhere POSIX runs. Saturates Gigabit. Ships a console payload too.
 
 [![C11](https://img.shields.io/badge/C-11-informational?style=flat-square&logo=c&logoColor=white)](https://en.cppreference.com/w/c/11)
 [![MIT](https://img.shields.io/badge/license-MIT-informational?style=flat-square)](LICENSE)
-[![Downloads](https://img.shields.io/github/downloads/seregonwar/zftpd/total?style=flat-square&color=brightgreen)](https://github.com/seregonwar/zftpd/releases)
+[![Downloads](https://img.shields.io/github/downloads/johnneerdael/zftpd-fast/total?style=flat-square&color=brightgreen)](https://github.com/johnneerdael/zftpd-fast/releases)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows%20%7C%20PS4%20%7C%20PS5-blueviolet?style=flat-square)](#build)
 
 <br/>

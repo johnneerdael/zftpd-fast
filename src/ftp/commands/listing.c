@@ -27,6 +27,7 @@ SOFTWARE.
 #include "ftp_log.h"
 #include "ftp_path.h"
 #include "ftp_session.h"
+#include "ftp_mc.h"
 #include "pal_filesystem.h"
 #include "pal_network.h"
 #include <dirent.h>
@@ -273,7 +274,11 @@ static ftp_error_t send_directory_listing(ftp_session_t *session,
     }
 
     /* Send line */
-    (void)ftp_session_send_data(session, line_buffer, strlen(line_buffer));
+    size_t line_len = strlen(line_buffer);
+    if (ftp_session_send_data(session, line_buffer, line_len) != (ssize_t)line_len) {
+      closedir(dir);
+      return FTP_ERR_SOCKET_SEND;
+    }
   }
 
   closedir(dir);
@@ -322,13 +327,14 @@ static ftp_error_t cmd_list_common(ftp_session_t *session, const char *args,
   (void)ftp_session_send_reply(session, FTP_REPLY_150_FILE_OK, NULL);
   usleep(50000);
   err = send_directory_listing(session, resolved, detailed);
-  ftp_session_close_data_connection(session);
+  if (ftp_session_finish_data_transfer(session, 1, err == FTP_OK) != FTP_OK)
+    err = FTP_ERR_SOCKET_SEND;
 
   if (err != FTP_OK) {
-    return ftp_session_send_reply(session, FTP_REPLY_451_LOCAL_ERROR,
-                                  "Error reading directory.");
+    return ftp_session_send_reply(session, FTP_REPLY_426_TRANSFER_ABORTED,
+                                  "Directory transfer failed.");
   }
-  return ftp_session_send_reply(session, FTP_REPLY_226_TRANSFER_COMPLETE, NULL);
+  return ftp_session_send_reply(session, ftp_session_transfer_complete_code(session), NULL);
 }
 
 ftp_error_t cmd_LIST(ftp_session_t *session, const char *args) {
@@ -402,16 +408,24 @@ ftp_error_t cmd_MLSD(ftp_session_t *session, const char *args) {
       if (mlsx_format_line(&st, entry->d_name, 0, line_buffer,
                            sizeof(line_buffer)) == FTP_OK) {
         size_t line_len = strlen(line_buffer);
-        (void)ftp_session_send_data(session, line_buffer, line_len);
+        if (ftp_session_send_data(session, line_buffer, line_len) != (ssize_t)line_len) {
+          err = FTP_ERR_SOCKET_SEND;
+          break;
+        }
       }
     }
 
     closedir(dir);
+  } else {
+    err = FTP_ERR_DIR_OPEN;
   }
 
-  ftp_session_close_data_connection(session);
-
-  return ftp_session_send_reply(session, FTP_REPLY_226_TRANSFER_COMPLETE, NULL);
+  if (ftp_session_finish_data_transfer(session, 1, err == FTP_OK) != FTP_OK)
+    err = FTP_ERR_SOCKET_SEND;
+  if (err != FTP_OK)
+    return ftp_session_send_reply(session, FTP_REPLY_426_TRANSFER_ABORTED,
+                                  "Directory transfer failed.");
+  return ftp_session_send_reply(session, ftp_session_transfer_complete_code(session), NULL);
 }
 
 ftp_error_t cmd_MLST(ftp_session_t *session, const char *args) {

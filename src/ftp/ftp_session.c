@@ -33,6 +33,7 @@ SOFTWARE.
  */
 
 #include "ftp_session.h"
+#include "ftp_mc.h"
 #include "ftp_server.h"   /* ftp_server_release_session() — called at thread exit */
 #include "ftp_crypto.h"
 #include "ftp_log.h"
@@ -91,6 +92,7 @@ ftp_error_t ftp_session_init(ftp_session_t *session, int ctrl_fd,
   session->data_fd = -1;
   session->pasv_fd = -1;
   session->data_mode = FTP_DATA_MODE_NONE;
+  ftp_mc_init(session);
 
   /* Session state */
   atomic_store(&session->state, FTP_STATE_CONNECTED);
@@ -526,6 +528,10 @@ ftp_error_t ftp_session_open_data_connection(ftp_session_t *session) {
     return FTP_ERR_INVALID_PARAM;
   }
 
+  if (session->mc.selected != 0U) return ftp_mc_open(session);
+  if (session->transfer_mode == FTP_MODE_BLOCK && session->data_fd >= 0)
+    return ftp_mc_open(session);
+
   if (session->data_mode == FTP_DATA_MODE_NONE) {
     return FTP_ERR_INVALID_PARAM;
   }
@@ -673,6 +679,10 @@ ftp_error_t ftp_session_open_data_connection(ftp_session_t *session) {
    *   - SO_LINGER = 10s (flush buffer before close)
    */
   (void)pal_socket_configure_data(session->data_fd);
+  if (session->transfer_mode == FTP_MODE_BLOCK && ftp_mc_open(session) != FTP_OK) {
+    ftp_session_close_data_connection(session);
+    return FTP_ERR_SOCKET_CREATE;
+  }
 
   if (atomic_load(&session->state) != FTP_STATE_TERMINATING) {
     atomic_store(&session->state, FTP_STATE_TRANSFERRING);
@@ -688,6 +698,8 @@ void ftp_session_close_data_connection(ftp_session_t *session) {
   if (session == NULL) {
     return;
   }
+
+  ftp_mc_close(session);
 
   if (session->data_fd >= 0) {
     /* Simple close — matches GoldHEN/ftpsrv exactly.
@@ -724,6 +736,16 @@ ssize_t ftp_session_send_data(ftp_session_t *session, const void *buffer,
                               size_t length) {
   if ((session == NULL) || (buffer == NULL) || (length == 0U)) {
     return FTP_ERR_INVALID_PARAM;
+  }
+
+  if (ftp_mc_uses_transport(session)) {
+    rate_limit(session, length);
+    ssize_t n = ftp_mc_send(session, buffer, length);
+    if (n > 0) {
+      session->last_activity = time(NULL);
+      atomic_fetch_add(&session->stats.bytes_sent, (uint64_t)n);
+    }
+    return n;
   }
 
   if (session->data_fd < 0) {
@@ -784,6 +806,16 @@ ssize_t ftp_session_recv_data(ftp_session_t *session, void *buffer,
                               size_t length) {
   if ((session == NULL) || (buffer == NULL) || (length == 0U)) {
     return FTP_ERR_INVALID_PARAM;
+  }
+
+  if (ftp_mc_uses_transport(session)) {
+    ssize_t n = ftp_mc_recv(session, buffer, length);
+    if (n > 0) {
+      session->last_activity = time(NULL);
+      rate_limit(session, (size_t)n);
+      atomic_fetch_add(&session->stats.bytes_received, (uint64_t)n);
+    }
+    return n;
   }
 
   if (session->data_fd < 0) {

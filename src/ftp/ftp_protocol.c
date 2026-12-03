@@ -34,6 +34,8 @@ SOFTWARE.
 
 #include "ftp_protocol.h"
 #include "ftp_commands.h"
+#include "ftp_hash.h"
+#include "ftp_mc.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
@@ -77,6 +79,10 @@ static const ftp_command_entry_t command_table[] = {
     {"REST", cmd_REST, FTP_ARGS_REQUIRED},
 #endif
 
+    /* Server-side raw-file verification */
+    {"HASH", cmd_HASH, FTP_ARGS_REQUIRED},
+    {"XSHA256", cmd_XSHA256, FTP_ARGS_REQUIRED},
+
     /* File management */
     {"DELE", cmd_DELE, FTP_ARGS_REQUIRED},
     {"RMD", cmd_RMD, FTP_ARGS_REQUIRED},
@@ -93,6 +99,8 @@ static const ftp_command_entry_t command_table[] = {
     {"PORT", cmd_PORT, FTP_ARGS_REQUIRED},
     {"PASV", cmd_PASV, FTP_ARGS_NONE},
     {"EPSV", cmd_EPSV, FTP_ARGS_OPTIONAL},
+    {"MPSV", ftp_cmd_mpsv, FTP_ARGS_NONE},
+    {"MPRT", ftp_cmd_mprt, FTP_ARGS_REQUIRED},
 
     /* Feature negotiation  */
     {"OPTS", cmd_OPTS, FTP_ARGS_REQUIRED},

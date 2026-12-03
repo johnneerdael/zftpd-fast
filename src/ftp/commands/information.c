@@ -173,6 +173,10 @@ ftp_error_t cmd_FEAT(ftp_session_t *session, const char *args) {
                             " CPFR",
                             " CPTO",
                             " COPY",
+                            " HASH SHA-256*;",
+                            " XSHA256",
+                            " MC 16",
+                            " MODE B",
                             " SITE CHMOD",
                             feat_instance,
                             "End"};
@@ -196,6 +200,7 @@ ftp_error_t cmd_HELP(ftp_session_t *session, const char *args) {
                          " DELE RMD MKD RNFR RNTO",
                          " PORT PASV SIZE MDTM STAT",
                          " SYST FEAT HELP TYPE MODE STRU",
+                         " HASH XSHA256 MPSV MPRT",
                          " SITE CHMOD",
                          "End"};
 

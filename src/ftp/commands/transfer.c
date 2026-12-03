@@ -28,6 +28,7 @@ SOFTWARE.
 #include "ftp_log.h"
 #include "ftp_path.h"
 #include "ftp_session.h"
+#include "ftp_mc.h"
 #include "pal_fileio.h"
 #include "pal_filesystem.h"
 #include "pal_network.h"
@@ -313,6 +314,7 @@ ftp_error_t cmd_RETR(ftp_session_t *session, const char *args) {
 
   err = ftp_session_open_data_connection(session);
   if (err != FTP_OK) {
+    ftp_session_close_data_connection(session);
     vfs_close(&node);
     return ftp_session_send_reply(session, FTP_REPLY_425_CANT_OPEN_DATA, NULL);
   }
@@ -322,7 +324,8 @@ ftp_error_t cmd_RETR(ftp_session_t *session, const char *args) {
 
   /* Encryption and throttling require userspace, so this RETR path cannot use them. */
   int use_sendfile = ((vfs_get_caps(&node) & VFS_CAP_SENDFILE) != 0U) &&
-                     (FTP_TRANSFER_RATE_LIMIT_BPS == 0U);
+                     (FTP_TRANSFER_RATE_LIMIT_BPS == 0U) &&
+                     !ftp_mc_uses_transport(session);
 #if FTP_ENABLE_CRYPTO
   if (session->crypto.active != 0U) {
     use_sendfile = 0;
@@ -361,7 +364,7 @@ ftp_error_t cmd_RETR(ftp_session_t *session, const char *args) {
 
   /* The PAL uses zero-copy where it is safe and buffered I/O on console
    * filesystems whose vnode pagers cannot support sendfile. */
-  pal_socket_cork(session->data_fd);
+  if (!ftp_mc_uses_transport(session)) pal_socket_cork(session->data_fd);
 
   if (use_sendfile != 0) {
     while (remaining > 0U) {
@@ -395,16 +398,17 @@ ftp_error_t cmd_RETR(ftp_session_t *session, const char *args) {
     remaining = 0U;
   }
 
-  pal_socket_uncork(session->data_fd);
+  if (!ftp_mc_uses_transport(session)) pal_socket_uncork(session->data_fd);
 
   vfs_close(&node);
-  ftp_session_close_data_connection(session);
+  if (ftp_session_finish_data_transfer(session, 1, remaining == 0U) != FTP_OK)
+    remaining = 1U;
   session->restart_offset = 0;
 
   if (remaining == 0U) {
     atomic_fetch_add(&session->stats.files_sent, 1U);
     ftp_log_session_event(session, "RETR_OK", FTP_OK, bytes_sent);
-    return ftp_session_send_reply(session, FTP_REPLY_226_TRANSFER_COMPLETE,
+    return ftp_session_send_reply(session, ftp_session_transfer_complete_code(session),
                                   NULL);
   }
 
@@ -431,13 +435,13 @@ typedef struct {
 static void *stor_writer_thread(void *arg) {
   stor_pipe_t *p = (stor_pipe_t *)arg;
 
+  int drain = 0; /* FIFO consumer index; producer may fill both buffers. */
   pthread_mutex_lock(&p->mtx);
   for (;;) {
-    while ((p->len[1 - p->active] == 0U) && (p->done == 0)) {
+    while ((p->len[drain] == 0U) && (p->done == 0)) {
       pthread_cond_wait(&p->cv_ready, &p->mtx);
     }
 
-    int drain = 1 - p->active;
     size_t nbytes = p->len[drain];
 
     if ((nbytes == 0U) && (p->done != 0)) {
@@ -453,9 +457,10 @@ static void *stor_writer_thread(void *arg) {
     if (write_ok != 0) {
       p->written += (uint64_t)nbytes;
     } else {
-      p->error = errno;
+      p->error = errno != 0 ? errno : EIO;
     }
     p->len[drain] = 0U;
+    drain = 1 - drain;
 
     pthread_cond_signal(&p->cv_free);
 
@@ -684,7 +689,7 @@ ftp_error_t cmd_STOR(ftp_session_t *session, const char *args) {
   /* Avoid POSIX_FADV_DONTNEED on writable PFS files: FreeBSD may turn it
    * into a synchronous crypto-backed flush with severe tail latency. */
   pal_file_close(fd);
-  ftp_session_close_data_connection(session);
+  if (ftp_session_finish_data_transfer(session, 0, ok) != FTP_OK) ok = 0;
   session->restart_offset = 0;
 
   if (ok != 0) {
@@ -699,7 +704,7 @@ ftp_error_t cmd_STOR(ftp_session_t *session, const char *args) {
 
     atomic_fetch_add(&session->stats.files_received, 1U);
     ftp_log_session_event(session, "STOR_OK", FTP_OK, total_received);
-    return ftp_session_send_reply(session, FTP_REPLY_226_TRANSFER_COMPLETE,
+    return ftp_session_send_reply(session, ftp_session_transfer_complete_code(session),
                                   NULL);
   }
 
@@ -761,12 +766,12 @@ ftp_error_t cmd_APPE(ftp_session_t *session, const char *args) {
   upload_sync_file(fd, ok);
   pal_file_close(fd);
   ftp_buffer_release(buffer);
-  ftp_session_close_data_connection(session);
+  if (ftp_session_finish_data_transfer(session, 0, ok) != FTP_OK) ok = 0;
   session->restart_offset = 0;
 
   if (ok != 0) {
     ftp_log_session_event(session, "APPE_OK", FTP_OK, total_received);
-    return ftp_session_send_reply(session, FTP_REPLY_226_TRANSFER_COMPLETE,
+    return ftp_session_send_reply(session, ftp_session_transfer_complete_code(session),
                                   NULL);
   }
   return upload_failure_reply(session, "APPE_FAIL", total_received,

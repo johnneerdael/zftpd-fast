@@ -26,6 +26,7 @@ SOFTWARE.
 #include "ftp_commands.h"
 #include "ftp_log.h"
 #include "ftp_session.h"
+#include "ftp_mc.h"
 #include "pal_network.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -83,6 +84,7 @@ ftp_error_t cmd_PORT(ftp_session_t *session, const char *args) {
   }
 #endif
 
+  ftp_session_reset_data_connection(session);
   session->data_mode = FTP_DATA_MODE_ACTIVE;
 
   return ftp_session_send_reply(session, FTP_REPLY_200_OK,
@@ -95,10 +97,7 @@ static ftp_error_t open_passive_listener(ftp_session_t *session,
   if (session == NULL || out_ip == NULL || out_port == NULL) {
     return FTP_ERR_INVALID_PARAM;
   }
-  if (session->pasv_fd >= 0) {
-    PAL_CLOSE(session->pasv_fd);
-    session->pasv_fd = -1;
-  }
+  ftp_session_reset_data_connection(session);
 
   int fd = PAL_SOCKET(AF_INET, SOCK_STREAM, 0);
   if (fd < 0) {

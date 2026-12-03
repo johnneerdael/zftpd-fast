@@ -24,6 +24,7 @@ SOFTWARE.
 
 /** @file extensions.c @brief FTP OPTS, SITE and client-extension commands. */
 #include "ftp_commands.h"
+#include "ftp_mc.h"
 #include "ftp_path.h"
 #include "ftp_session.h"
 #include "pal_fileio.h"
@@ -32,6 +33,7 @@ SOFTWARE.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 /* RFC 2389 options used by modern clients. */
 
@@ -43,6 +45,23 @@ ftp_error_t cmd_OPTS(ftp_session_t *session, const char *args) {
   if (args == NULL) {
     return ftp_session_send_reply(session, FTP_REPLY_501_SYNTAX_ARGS,
                                   "OPTS requires an argument.");
+  }
+
+  if (strncasecmp(args, "MC", 2U) == 0 &&
+      (args[2] == '\0' || args[2] == ' ' || args[2] == '\t')) {
+    const char *params = args + 2;
+    while (*params == ' ' || *params == '\t') params++;
+    return ftp_cmd_opts_mc(session, params);
+  }
+  if (strncasecmp(args, "HASH", 4U) == 0 &&
+      (args[4] == '\0' || args[4] == ' ' || args[4] == '\t')) {
+    const char *algorithm = args + 4;
+    while (*algorithm == ' ' || *algorithm == '\t') algorithm++;
+    if (*algorithm == '\0' || strcasecmp(algorithm, "SHA-256") == 0) {
+      return ftp_session_send_reply(session, FTP_REPLY_200_OK, "SHA-256");
+    }
+    return ftp_session_send_reply(session, FTP_REPLY_504_NOT_IMPL_PARAM,
+                                  "Only SHA-256 is supported.");
   }
 
   char upper[64];

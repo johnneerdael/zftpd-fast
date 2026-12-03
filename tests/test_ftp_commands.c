@@ -209,7 +209,9 @@ static int test_parameters_and_extensions(ftp_session_t *session, int peer_fd) {
 
   CHECK(expect_reply(peer_fd, cmd_MODE(session, "S"), 200) == 0);
   CHECK(session->transfer_mode == FTP_MODE_STREAM);
-  CHECK(expect_reply(peer_fd, cmd_MODE(session, "B"), 504) == 0);
+  CHECK(expect_reply(peer_fd, cmd_MODE(session, "B"), 200) == 0);
+  CHECK(session->transfer_mode == FTP_MODE_BLOCK);
+  CHECK(expect_reply(peer_fd, cmd_MODE(session, "S"), 200) == 0);
   CHECK(expect_reply(peer_fd, cmd_STRU(session, "F"), 200) == 0);
   CHECK(session->file_structure == FTP_STRU_FILE);
 

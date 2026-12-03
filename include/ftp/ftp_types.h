@@ -234,6 +234,25 @@ struct ftp_server_context;
  *
  * @note Structure members ordered to minimize padding
  */
+#define FTP_MC_MAX_CONNECTIONS 16U
+#define FTP_MC_MAX_STRIPE_SIZE 65536U
+
+typedef struct {
+  unsigned count;             /* Negotiated configuration, independent of set. */
+  size_t stripe_size;
+  unsigned selected;          /* 0: ordinary FTP, 1: MPSV, 2: MPRT. */
+  int fd[FTP_MC_MAX_CONNECTIONS];
+  int listener[FTP_MC_MAX_CONNECTIONS];
+  uint16_t port[FTP_MC_MAX_CONNECTIONS];
+  unsigned cursor;
+  size_t stripe_offset;
+  uint16_t frame_left[FTP_MC_MAX_CONNECTIONS];
+  uint8_t frame_eof[FTP_MC_MAX_CONNECTIONS];
+  uint8_t eof[FTP_MC_MAX_CONNECTIONS];
+  int receive_done;
+  int failed;
+} ftp_mc_state_t;
+
 typedef struct ftp_session {
   /* Control connection - accessed frequently (cache-hot) */
   int ctrl_fd;                  /**< Control socket descriptor */
@@ -244,6 +263,8 @@ typedef struct ftp_session {
   int pasv_fd;                  /**< Passive listener socket */
   struct sockaddr_in data_addr; /**< Data connection address */
   ftp_data_mode_t data_mode;    /**< Active/Passive/None */
+
+  ftp_mc_state_t mc;          /**< FTPMC and MODE B transport state */
 
   /* Session state - atomic for thread-safe state queries */
   atomic_int state; /**< Current session state */

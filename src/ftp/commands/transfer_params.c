@@ -27,6 +27,7 @@ SOFTWARE.
 #include "ftp_crypto.h"
 #include "ftp_log.h"
 #include "ftp_session.h"
+#include "ftp_mc.h"
 #include "pal_fileio.h"
 #include <fcntl.h>
 #include <stdint.h>
@@ -55,14 +56,24 @@ ftp_error_t cmd_MODE(ftp_session_t *session, const char *args) {
     return FTP_ERR_INVALID_PARAM;
   }
 
-  if ((args[0] == 'S') || (args[0] == 's')) {
-    session->transfer_mode = FTP_MODE_STREAM;
-    return ftp_session_send_reply(session, FTP_REPLY_200_OK,
-                                  "Mode set to Stream.");
+  if (args[0] == '\0' || args[1] != '\0') {
+    return ftp_session_send_reply(session, FTP_REPLY_501_SYNTAX_ARGS,
+                                  "Invalid transfer mode.");
   }
-
+  if (args[0] == 'S' || args[0] == 's' || args[0] == 'B' || args[0] == 'b') {
+    ftp_transfer_mode_t mode = (args[0] == 'B' || args[0] == 'b')
+                                  ? FTP_MODE_BLOCK : FTP_MODE_STREAM;
+#if FTP_ENABLE_CRYPTO
+    if (mode == FTP_MODE_BLOCK && session->crypto.active != 0U)
+      return ftp_session_send_reply(session, FTP_REPLY_503_BAD_SEQUENCE,
+                                    "Block mode is unavailable with XCRYPT.");
+#endif
+    if (mode != session->transfer_mode) ftp_session_reset_data_connection(session);
+    session->transfer_mode = mode;
+    return ftp_session_send_reply(session, FTP_REPLY_200_OK, "Transfer mode set.");
+  }
   return ftp_session_send_reply(session, FTP_REPLY_504_NOT_IMPL_PARAM,
-                                "Only Stream mode supported.");
+                                "Transfer mode unsupported.");
 }
 
 ftp_error_t cmd_STRU(ftp_session_t *session, const char *args) {
@@ -113,6 +124,11 @@ ftp_error_t cmd_AUTH(ftp_session_t *session, const char *args) {
   if ((strcmp(args, "XCRYPT") != 0) && (strcmp(args, "xcrypt") != 0)) {
     return ftp_session_send_reply(session, FTP_REPLY_504_NOT_IMPL_PARAM,
                                   "Unsupported AUTH mechanism.");
+  }
+
+  if (ftp_mc_uses_transport(session)) {
+    return ftp_session_send_reply(session, FTP_REPLY_503_BAD_SEQUENCE,
+                                  "XCRYPT is unavailable with MC or MODE B.");
   }
 
   if (session->crypto.active != 0U) {
