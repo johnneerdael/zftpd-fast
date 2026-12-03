@@ -71,7 +71,7 @@ int main(void) {
   CHECK(call(&session, sockets[1], "HASH", "with spaces.bin", expected) == 0);
   CHECK(call(&session, sockets[1], "HASH", NULL, "501 HASH requires a path.\r\n") == 0);
   CHECK(call(&session, sockets[1], "HASH", "absent", "550 Cannot hash this file.\r\n") == 0);
-  CHECK(call(&session, sockets[1], "HASH", root, "550 Cannot hash this file.\r\n") == 0);
+  CHECK(call(&session, sockets[1], "HASH", ".", "550 Cannot hash this file.\r\n") == 0);
   CHECK(call(&session, sockets[1], "HASH", "/etc/passwd", "550 Invalid path.\r\n") == 0);
   CHECK(call(&session, sockets[1], "OPTS", "HASH", "200 SHA-256\r\n") == 0);
   CHECK(call(&session, sockets[1], "OPTS", "HASH sha-256", "200 SHA-256\r\n") == 0);

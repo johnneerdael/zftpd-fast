@@ -1,0 +1,7 @@
+# Desktop installation and console payload releases
+
+User requests a GitHub Action for WinGet/Chocolatey/Homebrew/Linux installation and the PS5 ELF. Use native release builds for Windows x64, macOS Intel/ARM64 and Linux x64/ARM64 (static musl), plus the existing pinned PS5 SDK to build an FTP-only ELF/bin. One release version follows the Rust client version; server internal upstream version is documented separately.
+
+Approaches: generating manifests from actual built archives avoids stale checksums and enables binary installs; independent hand-maintained manifests risk stale hashes; source-only Cargo installation requires a compiler. Choose generated manifests plus ordinary downloadable archives. Linux gets deb/rpm and a static tarball. Chocolatey embeds the portable executable; WinGet uses a portable ZIP manifest. Homebrew uses binary archives and a tap in this same repository, updated only after public release publication. Do not silently publish packages to third-party catalogs; provide ready-to-submit manifests and explicit instructions.
+
+Tag zftpc-vVERSION or manually dispatch. Build/test each native client, build pinned PS5 ELF/bin, generate packages/checksums/manifests, smoke-test packages in CI, then publish the release (manual dispatch supports draft for review). Missing artifacts, mismatched versions, invalid version/repo data or failing tests prevent publication. Only published releases update Formula/zftpc.rb. No automatic payload injection. No bootstrap installer for the package managers themselves.

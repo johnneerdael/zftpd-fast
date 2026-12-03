@@ -4,6 +4,8 @@ A small Rust FTP / FTPMC client for agents and scripts. Every normal invocation
 writes one JSON result to stdout. `batch` writes one JSON result per input record.
 Diagnostics go to stderr. Credentials are read from an environment variable.
 
+Install prebuilt releases with [Homebrew, Chocolatey, WinGet or Linux packages](https://github.com/johnneerdael/zftpd-fast/blob/main/packaging/README.md).
+
 ## Build and test
 
 Rust 1.74 or newer; Linux, macOS and Windows. No native libraries are required.

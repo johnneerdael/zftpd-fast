@@ -1,0 +1,251 @@
+name: Release agent tools and PS5 payload
+
+on:
+  push:
+    tags: ['zftpc-v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable version matching zftpc/Cargo.toml (without v)
+        required: true
+        default: '0.1.0'
+      draft:
+        description: Keep release as a draft for review
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          python3 - <<'PY'
+          import os, re, tomllib, subprocess
+          from pathlib import Path
+          version = os.environ['GITHUB_REF_NAME'].removeprefix('zftpc-v') if os.environ['GITHUB_EVENT_NAME'] == 'push' else os.environ['INPUT_VERSION']
+          assert re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', version), 'Stable MAJOR.MINOR.PATCH required'
+          assert tomllib.loads(Path('zftpc/Cargo.toml').read_text())['package']['version'] == version, 'Cargo version must match release'
+          tag = f'refs/tags/zftpc-v{version}'
+          refs = subprocess.check_output(['git', 'ls-remote', '--tags', 'origin', tag, tag+'^{}'], text=True).splitlines()
+          if refs:
+              found = {line.split()[1]: line.split()[0] for line in refs}
+              actual = found.get(tag+'^{}', found.get(tag))
+              expected = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+              assert actual == expected, 'Existing release tag must match the checkout commit'
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out: out.write(f'version={version}\n')
+          PY
+      - run: python3 -m unittest discover -s tests/packaging -v
+
+  client:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            suffix: .exe
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            suffix: ''
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            suffix: ''
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+            suffix: ''
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            suffix: ''
+    runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      TARGET: ${{ matrix.target }}
+      SUFFIX: ${{ matrix.suffix }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Linux packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools rpm cpio
+      - name: Native client tests
+        run: |
+          set -euo pipefail
+          cargo build --locked --manifest-path zftpc/Cargo.toml --target "$TARGET"
+          cargo test --locked --manifest-path zftpc/Cargo.toml --target "$TARGET"
+          export ZFTPC_BINARY="$GITHUB_WORKSPACE/zftpc/target/$TARGET/debug/zftpc$SUFFIX"
+          python -m unittest discover -s zftpc/tests -v
+      - name: Archive release binary
+        run: |
+          set -euo pipefail
+          cargo build --locked --release --manifest-path zftpc/Cargo.toml --target "$TARGET"
+          python tools/release_agent.py archive --binary "zftpc/target/$TARGET/release/zftpc$SUFFIX" --target "$TARGET" --version "$VERSION" --out dist
+      - name: Build and verify Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          binary="zftpc/target/$TARGET/release/zftpc"
+          python tools/release_agent.py deb --binary "$binary" --target "$TARGET" --version "$VERSION" --out dist
+          python tools/release_agent.py rpm --binary "$binary" --target "$TARGET" --version "$VERSION" --out dist
+          sudo dpkg -i dist/*.deb
+          zftpc --help
+          mkdir "$RUNNER_TEMP/rpm-check"
+          cd "$RUNNER_TEMP/rpm-check"
+          rpm2cpio "$GITHUB_WORKSPACE"/dist/*.rpm | cpio -id
+          ./usr/bin/zftpc --help
+      - name: Build Chocolatey package
+        if: runner.os == 'Windows'
+        run: |
+          set -euo pipefail
+          python tools/release_agent.py chocolatey --binary "zftpc/target/$TARGET/release/zftpc.exe" --target "$TARGET" --version "$VERSION" --out dist
+          choco pack dist/chocolatey/zftpc.nuspec --outputdirectory dist
+      - name: Verify Chocolatey installation
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install zftpc --version $env:VERSION --source "$pwd\dist" -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'Chocolatey installation failed' }
+          & "$env:ChocolateyInstall\bin\zftpc.exe" --help
+          if ($LASTEXITCODE -ne 0) { throw 'Chocolatey shim failed' }
+          choco uninstall zftpc -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'Chocolatey uninstall failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.deb
+            dist/*.rpm
+            dist/*.nupkg
+          if-no-files-found: error
+
+  ps5:
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools and pinned SDK
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm make pkg-config
+          archive="$RUNNER_TEMP/ps5-sdk.tar.gz"
+          curl -fL --retry 3 -o "$archive" https://github.com/ps5-payload-dev/pacbrew-repo/releases/download/v0.40.2/ps5-payload-dev.tar.gz
+          echo "a85f65de418a8e6a898c6c3e3c870d50fff7618a200e4dd59ea9692af6ecec4d  $archive" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/ps5-sdk"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/ps5-sdk"
+          echo "PS5_PAYLOAD_SDK=$RUNNER_TEMP/ps5-sdk/opt/ps5-payload-sdk" >> "$GITHUB_ENV"
+      - name: Build FTP-only ELF and bin
+        run: |
+          set -euo pipefail
+          make TARGET=ps5 ENABLE_ZHTTPD=0 ENABLE_PS5_NET_FILTER=0 ARTIFACT_PREFIX=zftpd-fast -j4
+          mkdir dist
+          cp build/ps5/release/zftpd-fast-ps5-*.elf "dist/zftpd-fast-ps5-v$VERSION.elf"
+          cp build/ps5/release/zftpd-fast-ps5-*.bin "dist/zftpd-fast-ps5-v$VERSION.bin"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-ps5
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: [version, client, ps5]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      DRAFT: ${{ inputs.draft || false }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: Generate manifests and checksum inventory
+        run: |
+          set -euo pipefail
+          python tools/release_agent.py metadata --dist dist --version "$VERSION" --repo "$GITHUB_REPOSITORY"
+          cd dist
+          sha256sum -c SHA256SUMS
+      - name: Validate WinGet schema and Homebrew syntax
+        run: |
+          set -euo pipefail
+          python -m pip install jsonschema
+          curl -fL --retry 3 -o "$RUNNER_TEMP/winget-schema.json" https://aka.ms/winget-manifest.singleton.1.9.0.schema.json
+          python - "$RUNNER_TEMP/winget-schema.json" <<'PY'
+          import json, sys, jsonschema
+          jsonschema.validate(json.load(open('dist/JohnNeerdael.zftpc.yaml')), json.load(open(sys.argv[1])))
+          PY
+          ruby -c dist/zftpc.rb
+      - name: Create release
+        run: |
+          set -euo pipefail
+          options=()
+          if [ "$DRAFT" = true ]; then options+=(--draft); fi
+          tag="zftpc-v$VERSION"
+          tag_sha=$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}" | tail -1 | cut -f1)
+          if [ -n "$tag_sha" ] && [ "$tag_sha" != "$(git rev-parse HEAD)" ]; then
+            echo "Release tag changed during build; refusing publication"
+            exit 1
+          fi
+          existing=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)
+          if [ "$existing" = true ]; then
+            gh release upload "$tag" dist/* --clobber
+            gh release edit "$tag" --target "$GITHUB_SHA" --draft="$DRAFT" --notes-file packaging/RELEASE_NOTES.md
+          elif [ "$existing" = false ]; then
+            echo "Published release already exists; refusing to overwrite it"
+            exit 1
+          else
+            gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "zftpc $VERSION + zftpd-fast PS5" --notes-file packaging/RELEASE_NOTES.md "${options[@]}"
+          fi
+      - name: Update same-repository Homebrew tap
+        if: env.DRAFT != 'true'
+        run: |
+          set -euo pipefail
+          cp dist/zftpc.rb "$RUNNER_TEMP/zftpc.rb"
+          git fetch origin main
+          git checkout -B main origin/main
+          mkdir -p Formula
+          cp "$RUNNER_TEMP/zftpc.rb" Formula/zftpc.rb
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add Formula/zftpc.rb
+          if ! git diff --cached --quiet; then
+            git commit -m "Update Homebrew formula for zftpc $VERSION"
+            git push origin main
+          fi

@@ -4,6 +4,8 @@ Agent-oriented fork of [seregonwar/zftpd](https://github.com/seregonwar/zftpd),
 maintained at [johnneerdael/zftpd-fast](https://github.com/johnneerdael/zftpd-fast).
 Adds raw-file SHA-256 verification, FTPMC striped transfers, RFC 959 Mode B,
 and the cross-platform Rust [`zftpc`](zftpc/) client.
+See [installation and releases](packaging/README.md) for Homebrew, WinGet,
+Chocolatey, Linux packages and the PS5 payload release action.
 See [agent transfers](docs/AGENT_TRANSFERS.md) for builds, protocol details,
 verification guarantees and test coverage. Performance numbers below are inherited
 upstream measurements, not measurements of FTPMC or this fork on a PS5.
