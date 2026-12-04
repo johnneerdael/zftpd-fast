@@ -3,28 +3,28 @@ require "json"
 class Zftpc < Formula
   desc "Verified FTP/FTPMC client with JSON results and persistent batches"
   homepage "https://github.com/johnneerdael/zftpd-fast"
-  version "0.1.1"
+  version "0.1.2"
   license "MIT"
 
   on_macos do
     on_arm do
-      url "https://github.com/johnneerdael/zftpd-fast/releases/download/zftpc-v0.1.1/zftpc-0.1.1-aarch64-apple-darwin.tar.gz"
-      sha256 "3712d9460a8b2beb22315e9ec2e52b7d32d72415d55adad678538f57b7835130"
+      url "https://github.com/johnneerdael/zftpd-fast/releases/download/zftpc-v0.1.2/zftpc-0.1.2-aarch64-apple-darwin.tar.gz"
+      sha256 "fd0ee6761072192997286c2fa6ef696d9ee207c360ea2a7023d90aaee38b8b12"
     end
     on_intel do
-      url "https://github.com/johnneerdael/zftpd-fast/releases/download/zftpc-v0.1.1/zftpc-0.1.1-x86_64-apple-darwin.tar.gz"
-      sha256 "6a45f60321e168fa0a42027bb23c407a5567d2264486434cba706a0b7e9e79d7"
+      url "https://github.com/johnneerdael/zftpd-fast/releases/download/zftpc-v0.1.2/zftpc-0.1.2-x86_64-apple-darwin.tar.gz"
+      sha256 "bfe6ab59e545d08876ad289c41f49efa04826df7daa2d6b6396f7fe2b49041b5"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/johnneerdael/zftpd-fast/releases/download/zftpc-v0.1.1/zftpc-0.1.1-aarch64-unknown-linux-musl.tar.gz"
-      sha256 "5d7efec489444a8db5a8f274b0cbcc3ad62946de8191b1197bda1f90102befef"
+      url "https://github.com/johnneerdael/zftpd-fast/releases/download/zftpc-v0.1.2/zftpc-0.1.2-aarch64-unknown-linux-musl.tar.gz"
+      sha256 "7f1886e5dda8213ceb35cc8751537dffb6da877b14141ac8a9da8a215642557b"
     end
     on_intel do
-      url "https://github.com/johnneerdael/zftpd-fast/releases/download/zftpc-v0.1.1/zftpc-0.1.1-x86_64-unknown-linux-musl.tar.gz"
-      sha256 "18bcba628b397eb7eba67e178e0c06b09ecfb6ffa38cc4a5e8628c40f7cd57e1"
+      url "https://github.com/johnneerdael/zftpd-fast/releases/download/zftpc-v0.1.2/zftpc-0.1.2-x86_64-unknown-linux-musl.tar.gz"
+      sha256 "59042061c884a81df8a1577b47373182a850c9235e4ff246a3e20cf0e78eeb07"
     end
   end
 
