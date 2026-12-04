@@ -393,25 +393,43 @@ static ssize_t read_channel(ftp_session_t *s, unsigned i, void *buffer, size_t l
   return n;
 }
 ssize_t ftp_mc_recv(ftp_session_t *s, void *buffer, size_t length) {
-  if (s->mc.failed != 0) return -1;
-  if (s->mc.receive_done != 0) return 0;
-  size_t stripe = s->mc.selected != 0U ? s->mc.stripe_size : FTP_MC_MAX_STRIPE_SIZE;
-  size_t nbytes = stripe - s->mc.stripe_offset;
-  if (nbytes > length) nbytes = length;
-  ssize_t n = read_channel(s, s->mc.cursor, buffer, nbytes);
-  if (n > 0) { advance(s, (size_t)n); return n; }
-  if (n < 0) goto failed;
-  /* The first short stripe terminates the aggregate. Require all remaining
-   * channels to end too; accepting payload here would silently drop a tail. */
-  for (unsigned i = 0; i < connection_count(s); i++) {
-    unsigned char extra;
-    if (read_channel(s, i, &extra, 1) != 0) { errno = EPROTO; goto failed; }
+  if (s->mc.failed != 0) {
+    /* Intervening disk writes may leave EINTR in errno. A latched transport
+     * failure is terminal, so never let upload callers retry it as EINTR. */
+    errno = EPROTO;
+    return -1;
   }
-  s->mc.receive_done = 1;
-  return 0;
+  if (s->mc.receive_done != 0) return 0;
+  size_t used = 0;
+  size_t stripe = s->mc.selected != 0U ? s->mc.stripe_size : FTP_MC_MAX_STRIPE_SIZE;
+  /* A socket read or MODE B frame can end inside a stripe. Fill the existing
+   * caller buffer across these boundaries so disk uploads do bulk writes. */
+  while (used < length) {
+    size_t nbytes = stripe - s->mc.stripe_offset;
+    if (nbytes > length - used) nbytes = length - used;
+    ssize_t n = read_channel(s, s->mc.cursor,
+                             (unsigned char *)buffer + used, nbytes);
+    if (n > 0) {
+      advance(s, (size_t)n);
+      used += (size_t)n;
+      continue;
+    }
+    if (n < 0) goto failed;
+    /* The first short stripe terminates the aggregate. Require all remaining
+     * channels to end too; accepting payload here would silently drop a tail. */
+    for (unsigned i = 0; i < connection_count(s); i++) {
+      unsigned char extra;
+      if (read_channel(s, i, &extra, 1) != 0) { errno = EPROTO; goto failed; }
+    }
+    s->mc.receive_done = 1;
+    break;
+  }
+  return (ssize_t)used;
 failed:
   s->mc.failed = 1;
-  return -1;
+  /* Bytes already read belong to the contiguous prefix. Expose them once,
+   * then report the latched failure on the next call instead of losing them. */
+  return used != 0U ? (ssize_t)used : -1;
 }
 ftp_error_t ftp_session_finish_data_transfer(ftp_session_t *s,
                                              int sending, int success) {

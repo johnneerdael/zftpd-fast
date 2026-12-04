@@ -357,7 +357,12 @@ SOFTWARE.
 
 /** Buffered RETR chunk used when sendfile() is unavailable or fails. */
 #ifndef FTP_RETR_BUFFER_SIZE
+#if defined(PLATFORM_PS5) || defined(PS5)
+/* Buffered PS5 transfers need bulk filesystem reads; this buffer is on heap. */
+#define FTP_RETR_BUFFER_SIZE (1024U * 1024U)
+#else
 #define FTP_RETR_BUFFER_SIZE (64U * 1024U)
+#endif
 #endif
 
 /**

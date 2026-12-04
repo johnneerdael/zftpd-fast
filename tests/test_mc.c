@@ -194,6 +194,74 @@ static void test_frames_cross_stripes_and_partial_reads(void) {
   CHECK(ftp_session_finish_data_transfer(&session, 0, 1) == FTP_OK);
   cleanup();
 }
+/* A bulk upload must fill the caller buffer across both socket stripes and
+ * independent block frames, then return a short tail only at aggregate EOF. */
+static void test_receive_coalesces_stripes_frames_and_short_tail(void) {
+  for (int block = 0; block <= 1; block++) {
+    setup();
+    if (block) block_mode();
+    passive("2 4", 2);
+    if (block) {
+      send_exact(clients[0], "\0\0\2ab\0\0\4cdij\100\0\0", 15);
+      send_exact(clients[1], "\100\0\4efgh", 7);
+    } else {
+      send_exact(clients[0], "abcdij", 6);
+      send_exact(clients[1], "efgh", 4);
+      for (unsigned i = 0; i < count; i++) CHECK(shutdown(clients[i], SHUT_WR) == 0);
+    }
+    char output[16];
+    CHECK(ftp_session_recv_data(&session, output, 8) == 8);
+    CHECK(memcmp(output, "abcdefgh", 8) == 0);
+    CHECK(ftp_session_recv_data(&session, output, sizeof(output)) == 2);
+    CHECK(memcmp(output, "ij", 2) == 0);
+    CHECK(ftp_session_recv_data(&session, output, sizeof(output)) == 0);
+    CHECK(ftp_session_finish_data_transfer(&session, 0, 1) == FTP_OK);
+    if (block) {
+      CHECK(ftp_session_open_data_connection(&session) == FTP_OK);
+      for (unsigned i = 0; i < count; i++) send_exact(clients[i], "\100\0\0", 3);
+      CHECK(ftp_session_recv_data(&session, output, sizeof(output)) == 0);
+      CHECK(ftp_session_finish_data_transfer(&session, 0, 1) == FTP_OK);
+      CHECK(ftp_session_open_data_connection(&session) == FTP_OK);
+      send_exact(clients[0], "\100\0\1Z", 4);
+      send_exact(clients[1], "\100\0\0", 3);
+      CHECK(ftp_session_recv_data(&session, output, sizeof(output)) == 1);
+      CHECK(output[0] == 'Z');
+      CHECK(ftp_session_recv_data(&session, output, sizeof(output)) == 0);
+      CHECK(ftp_session_finish_data_transfer(&session, 0, 1) == FTP_OK);
+    }
+    cleanup();
+  }
+}
+/* Returning -1 after consuming bytes in this call loses the valid upload
+ * prefix. Deliver it once, retain failure, and report -1 on the next call. */
+static void test_coalesced_prefix_precedes_later_frame_error(void) {
+  static const unsigned char faults[][8] = {
+    {0,0,4,'e','f',0,0,0}, /* Truncated body after two valid bytes. */
+    {0,0,2,'e','f',0,0,0}, /* Next header ends after two bytes. */
+    {0,0,2,'e','f',128,0,0} /* Invalid next descriptor. */
+  };
+  static const size_t lengths[] = {5, 7, 8};
+  for (unsigned fault = 0; fault < 3; fault++) {
+    setup(); block_mode(); passive("2 4", 2);
+    send_exact(clients[0], "\100\0\4abcd", 7);
+    send_exact(clients[1], faults[fault], lengths[fault]);
+    CHECK(shutdown(clients[1], SHUT_WR) == 0);
+    char output[16];
+    CHECK(ftp_session_recv_data(&session, output, sizeof(output)) == 6);
+    CHECK(memcmp(output, "abcdef", 6) == 0);
+    CHECK(atomic_load(&session.stats.bytes_received) == 6);
+    /* A successful disk write can leave EINTR in errno. The deferred error
+     * must restore a terminal cause or the upload loop retries forever. */
+    errno = EINTR;
+    CHECK(ftp_session_recv_data(&session, output, sizeof(output)) < 0);
+    CHECK(errno != EINTR);
+    errno = 0;
+    CHECK(ftp_session_recv_data(&session, output, sizeof(output)) < 0);
+    CHECK(errno != 0 && errno != EINTR);
+    CHECK(ftp_session_finish_data_transfer(&session, 0, 1) != FTP_OK);
+    cleanup();
+  }
+}
 static void test_bad_frames_and_extra_tail(void) {
   static const unsigned char invalid[][4] = {
     {128,0,0,0}, /* MC cannot carry EOR descriptors. */
@@ -368,12 +436,17 @@ static void test_large_transfer_and_cross_stripe_frames(void) {
       jobs[i] = (peer_job_t){i, 0, uploading};
       CHECK(pthread_create(&threads[i], NULL, large_peer, &jobs[i]) == 0);
     }
-    unsigned char buffer[8191]; size_t total = 0;
+    size_t buffer_size = uploading ? (size_t)FTP_BUFFER_SIZE : 8191U;
+    unsigned char *buffer = malloc(buffer_size); CHECK(buffer != NULL);
+    size_t total = 0;
     while (total < LARGE_SIZE) {
       size_t n = LARGE_SIZE - total;
-      if (n > sizeof(buffer)) n = sizeof(buffer);
+      if (n > buffer_size) n = buffer_size;
       if (uploading) {
-        ssize_t got = ftp_session_recv_data(&session, buffer, n); CHECK(got > 0);
+        ssize_t got = ftp_session_recv_data(&session, buffer, n);
+        /* Bulk upload reads must not expose 65535+1 MODE B fragments or
+         * socket stripe boundaries to the disk writer. */
+        CHECK(got == (ssize_t)n);
         for (size_t i = 0; i < (size_t)got; i++) CHECK(buffer[i] == pattern(total + i));
         total += (size_t)got;
       } else {
@@ -382,13 +455,14 @@ static void test_large_transfer_and_cross_stripe_frames(void) {
         total += n;
       }
     }
-    if (uploading) CHECK(ftp_session_recv_data(&session, buffer, sizeof(buffer)) == 0);
+    if (uploading) CHECK(ftp_session_recv_data(&session, buffer, buffer_size) == 0);
     CHECK(ftp_session_finish_data_transfer(&session, !uploading, 1) == FTP_OK);
     size_t peer_total = 0;
     for (unsigned i = 0; i < 4; i++) {
       CHECK(pthread_join(threads[i], NULL) == 0); peer_total += jobs[i].total;
     }
     CHECK(peer_total == LARGE_SIZE);
+    free(buffer);
     cleanup();
   }
 }
@@ -454,6 +528,8 @@ int main(void) {
   test_stream_split_calls();
   test_block_persistent_empty_and_phase_reset();
   test_frames_cross_stripes_and_partial_reads();
+  test_receive_coalesces_stripes_frames_and_short_tail();
+  test_coalesced_prefix_precedes_later_frame_error();
   test_bad_frames_and_extra_tail();
   test_restart_survives_data_negotiation();
   test_upload_download_append_resume_and_listing();
