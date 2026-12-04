@@ -7,8 +7,8 @@ and the cross-platform Rust [`zftpc`](zftpc/) client.
 See [installation and releases](packaging/README.md) for Homebrew, WinGet,
 Chocolatey, Linux packages and the PS5 payload release action.
 See [agent transfers](docs/AGENT_TRANSFERS.md) for builds, protocol details,
-verification guarantees and test coverage. Performance numbers below are inherited
-upstream measurements, not measurements of FTPMC or this fork on a PS5.
+verification guarantees and test coverage. The performance section distinguishes
+measured PS5 results from inherited upstream reference figures.
 
 <div align="center">
 
@@ -17,7 +17,7 @@ upstream measurements, not measurements of FTPMC or this fork on a PS5.
 <br/><br/>
 
 **A zero-copy FTP daemon built for speed, correctness, and portability.**  
-Runs anywhere POSIX runs. Saturates Gigabit. Ships a console payload too.
+Runs on POSIX systems and as a console payload, with a Rust client for agents.
 
 <br/>
 
@@ -48,16 +48,16 @@ and [`CHANGELOG.md`](CHANGELOG.md) for the release history.
 
 `zftpd` is a high-performance FTP server written in C11. It was designed around a single idea: **the data path should be as fast as the hardware allows**, with no unnecessary work anywhere between file and socket.
 
-In practice, this means using `sendfile` where the OS supports it, keeping the hot path free of allocations, and handling TCP backpressure correctly so the pipe never stalls under load. The result is an FTP daemon that **saturates a full Gigabit Ethernet link** in both directions — on Linux, macOS, or any POSIX-compliant system — without any client-side tuning.
+The ordinary stream path uses `sendfile` where supported. Console filesystems, FTPMC and Mode B use buffered I/O where required. The implementation handles short writes and TCP backpressure; measured throughput depends on the transport, client, network and filesystem.
 
-The same binary model also targets PS4 and PS5 as console payloads, with on-screen notifications and an optional browser-based file explorer. This is an extension of the same codebase, not a fork — the POSIX foundation is identical.
+The server also targets PS4 and PS5 as console payloads, with on-screen notifications and an optional browser-based file explorer. This fork retains the upstream platform layer and adds verified agent transfers.
 
 ```
 Philosophy
   ├── Keep the data path fast          →  sendfile fast path, zero-copy where available
   ├── Handle TCP correctly             →  partial sends, EINTR, backpressure-aware buffers
   ├── Stay portable                    →  C11, POSIX, standard toolchain
-  ├── Be predictable under load        →  no dynamic allocation per transfer, no surprises
+  ├── Be predictable under load        →  bounded buffers independent of file size
   └── Extras are opt-in               →  encryption, rate limiting, web UI — all compile-time
 ```
 
@@ -65,18 +65,56 @@ Philosophy
 
 ## ⚡ Performance
 
-> `zftpd` saturates a full Gigabit Ethernet link — **~117 MB/s sustained** in both directions.
+### Measured PS5 Ethernet throughput — 500 MB baseline
 
-This is the physical ceiling of a 1 GbE connection. It is achieved out of the box, with no kernel tuning required.
+Measured on **4 December 2026**, using **500,000,000-byte random files**, three
+verified upload/download trials per row. Values are **median MB/s**, with the
+observed minimum–maximum in parentheses; 1 MB = 1,000,000 bytes.
 
+| Transport | Data connections | Upload MB/s | Download MB/s |
+|---|---:|---:|---:|
+| Ordinary FTP, stream | 1 | **86.8** (86.5–90.3) | **115.6** (99.5–116.1) |
+| FTPMC, stream | 2 | **15.3** (14.7–15.4) | **58.4** (52.2–66.8) |
+| FTPMC, Mode B | 2 | **12.4** (12.2–12.6) | **65.2** (59.6–69.9) |
+| FTPMC, stream | 4 | **18.1** (18.1–18.2) | **34.6** (32.1–40.5) |
+| FTPMC, Mode B | 4 | **14.8** (14.7–14.8) | **36.6** (36.5–39.5) |
+| FTPMC, Mode B | 16 | **14.7** (14.7–14.7) | **31.9** (31.9–34.9) |
+
+All **18 uploads and 18 downloads** matched SHA-256, covering **18 GB** of
+verified application payload. The separate remote SHA-256 checks took a median
+**8.13 seconds per 500 MB** and are excluded from the transfer rates.
+
+Test setup: PS5 connected by Ethernet (user reported), temporary file under
+`/data`; Python 3.14.4 on WSL2 through a Windows Realtek 2.5GbE adapter with a
+2.5 Gbps host link. The console's link negotiation, model and firmware were not
+independently recorded. Socket connection setup and hash checks are outside the
+timed interval; local file I/O, flush and the final FTP completion reply are
+inside it. Downloads immediately follow upload verification, caches are not
+cleared, and console writes are not explicitly fsynced.
+
+These are application-transfer results with this synchronous Python driver.
+Client framing and buffering affect the outcome; this table does not establish
+maximum server or Rust `zftpc` throughput. The two-connection rows were measured
+in a subsequent batch. Large-file timing also excludes the connection-setup
+savings that persistent Mode B can provide for small-file batches.
+
+[All trials and conditions](docs/benchmarks/2026-12-04-ps5-500mb.json) ·
+[Reproducible benchmark driver](tools/benchmark_ftp.py)
+
+```sh
+python3 tools/benchmark_ftp.py --host YOUR_PS5_IP --port 2120 \
+  --bytes 500000000 --repeat 3 \
+  --configs ordinary-stream mc4-stream mc4-block mc16-block \
+  --output build/benchmark-500mb.json
+python3 tools/benchmark_ftp.py --host YOUR_PS5_IP --port 2120 \
+  --bytes 500000000 --repeat 3 --configs mc2-stream mc2-block \
+  --output build/benchmark-500mb-mc2.json
 ```
-  Benchmark — single stream, wired 1 GbE, plain transfer
 
-  Download  ████████████████████████████████████████████  117 MB/s
-  Upload    █████████████████████████████████████████     108 MB/s
-                                                          ────────
-  Physical ceiling (1 GbE)                                125 MB/s
-```
+The driver creates and removes its own temporary directory. In this wired
+large-file test, no MC configuration outperformed ordinary single-stream FTP
+with this driver. The [earlier upstream README](https://github.com/seregonwar/zftpd/blob/6f32415/README.md)
+reports 117 MB/s download / 108 MB/s upload for its own reference setup.
 
 **What makes it fast:**
 
@@ -85,7 +123,7 @@ This is the physical ceiling of a 1 GbE connection. It is achieved out of the bo
 | `sendfile` kernel fast path | Moves file data directly to the socket — zero userspace copies |
 | Partial-send loop | Handles short writes without stalling or corrupting the stream |
 | EINTR-safe I/O | Signal interrupts are absorbed cleanly in the hot loop |
-| Allocation-free transfer path | No `malloc`, no locking per packet or per transfer |
+| Bounded transfer buffers | File size does not determine transfer memory use |
 | Token-bucket limiter is opt-in | Adds zero overhead when rate limiting is not needed |
 
 > **On encryption:** enabling `AUTH XCRYPT` (ChaCha20) disables `sendfile` and switches to buffered I/O. Throughput becomes CPU-bound. For maximum speed on a trusted network, use plain transfers — that is what `sendfile` is there for.
@@ -168,11 +206,11 @@ This is the physical ceiling of a 1 GbE connection. It is achieved out of the bo
 
 ## 🛠 Best Setup
 
-### Network — wired is the only choice
+### Network — record the test conditions
 
-`zftpd` performs at the physical limit of your network. The bottleneck is almost always the medium, not the software. **Wi-Fi is the bottleneck** — even Wi-Fi 6 introduces retransmissions and variable latency that collapse sustained FTP throughput. Use a wired connection.
+Use wired Ethernet for repeatable comparisons and record the client link rate, console connection, transport and storage path. Network conditions, software buffering and filesystem I/O all affect the result.
 
-The optimal topology is a direct Ethernet cable between source and destination, eliminating every unnecessary hop:
+A direct Ethernet connection is one possible controlled topology:
 
 ```
   [Source machine]
@@ -182,9 +220,9 @@ The optimal topology is a direct Ethernet cable between source and destination, 
   [Destination machine]
 ```
 
-If a switch is needed, any Gigabit switch works. Avoid powerline adapters and MoCA bridges — they introduce jitter that disrupts sustained transfers.
+When using a switch, record the negotiated link rates and keep the topology unchanged between comparison runs.
 
-**Assign static IPs on both ends** (e.g. `192.168.100.1` / `192.168.100.2`). This removes DHCP latency and keeps the setup fully deterministic.
+Use DHCP reservations or static addresses for repeatable connections.
 
 ---
 
@@ -192,24 +230,25 @@ If a switch is needed, any Gigabit switch works. Avoid powerline adapters and Mo
 
 | Client | Platform | Recommendation |
 |---|---|---|
+| **zftpc** | Windows · macOS · Linux | JSON output, verified staging, resume and FTPMC/Mode B batches. |
 | **FileZilla** | Windows · macOS · Linux | Best general-purpose choice. Enable parallel transfers for directory trees. |
 | **WinSCP** | Windows | Excellent throughput and error recovery. |
 | **lftp** | Linux · macOS | Best CLI option. `pget -n 4` enables parallel chunked downloads. |
 | **Cyberduck** | macOS · Windows | Solid for occasional transfers. |
-| OS built-in FTP | any | ❌ Avoid — artificially capped speeds, no resume support. |
+| OS built-in FTP | platform-specific | Check binary/passive modes and resume support for the chosen client. |
 
 **Things that matter on the client side:**
 
 - **Transfer mode must be Binary** (`TYPE I`). `zftpd` defaults to Binary, but a misconfigured client can override this silently — always verify.
 - **Use passive mode** (`PASV`). It's the default and works cleanly behind NAT and firewalls. Active mode requires the server to reach back to the client and is frequently blocked.
-- **Enable parallel connections** for large directory trees. FileZilla exposes this under Site Manager → Transfer Settings. It will not increase single-file speed, but dramatically reduces total time for many small files.
-- **Disable client-side CRC or integrity checks** if offered. TCP guarantees delivery; checksumming again adds latency for no benefit.
+- **Measure connection counts for your workload.** Parallel FTP sessions overlap separate files; FTPMC stripes one logical transfer over multiple data sockets. The large-file results above show how connection counts behaved in this particular setup.
+- **Keep end-to-end file verification.** SHA-256 checks the resulting stored file; report verification time separately when measuring transport throughput.
 
 ---
 
 ### Linux — optional kernel tuning
 
-`zftpd` reaches full Gigabit speed with default kernel parameters. If you are feeding a very fast NVMe drive into the network and want to raise the ceiling further:
+The results above used the existing network configuration. Benchmark before changing kernel or socket limits; these optional settings are available when investigating a measured buffer limit:
 
 ```bash
 # Raise socket buffer limits — run as root, optional
@@ -228,7 +267,7 @@ To make these persistent, add them to `/etc/sysctl.conf`.
 
 - `zftpd` requires a payload loader to run on console (WebKit / PPPwn / GoldHEN on PS4; etaHEN or equivalent on PS5). The daemon itself does not require a resident HEN.
 - Launch after the system is fully booted and the loader is ready. The on-screen notification will display the IP and port.
-- For maximum throughput: direct cable from console to PC, static IPs, no router in between.
+- For repeatable throughput comparisons, keep the wired topology unchanged and record the negotiated link rates and storage path.
 - Avoid initiating transfers while background downloads or system updates are active — the network stack is shared.
 - If you see **"payload already loaded"**: a previous instance is still active. The new payload asks it to shut down on its control port (`127.0.0.1:28888`) and the previous instance runs its own teardown even when its threads are blocked, so it always releases the FTP, HTTP and MCP ports. Instances that predate the control port — or one wedged after accepting it — are identified by thread name and stopped, never signalling the loader's process group. If the old payload survives that, the new instance does **not** abort: it starts anyway and takes the first free FTP port in `2120–2129`, shown in the on-screen notification (`Old zftpd still running: use FTP port 2121`). The web UI has a fixed port, so when it stays with the old instance a second toast says so (`ZHTTP port 8888 busy (old zftpd)`). A stale `/data/zftpd/instance.pid` left by a reboot or a crash no longer blocks startup either — deleting it is only useful to silence the takeover attempt.
 
@@ -237,34 +276,17 @@ To make these persistent, add them to `/etc/sysctl.conf`.
 </details>
 
 <details>
-<summary><b>PS5 — firmware-dependent transfer speed</b></summary>
+<summary><b>PS5 — interpreting storage measurements</b></summary>
 
-<br/>
+The recorded benchmark covers one PS5 setup and the `/data` path. It does not
+establish firmware-by-firmware limits or external USB storage throughput.
+Firmware, filesystem, buffering, transfer mode and client behavior should be
+recorded when comparing results. The source of a slowdown requires measurement;
+it should not automatically be assigned to firmware or the network.
 
-Transfer speed to the **internal storage** (`/data/...`) varies significantly across PS5 firmware versions. This is **not** a `zftpd` limitation — it is caused by Sony's kernel-level I/O driver improvements across firmware updates.
-
-```
-  Upload speed to internal storage (wired 1 GbE, measured across multiple consoles)
-
-  FW  4.03   ████████                                      ~20 MB/s
-  FW  8.60   ████████████████████                           ~50 MB/s
-  FW  9.00   ██████████████████████████████████              ~85 MB/s
-  FW 10.00   ████████████████████████████████████████████   ~113 MB/s
-                                                             ────────
-  Physical ceiling (1 GbE)                                   125 MB/s
-```
-
-**Why it happens:**
-- The PS5 internal storage uses the PFS (PlayStation File System) with mandatory block-level encryption. Every `write()` syscall goes through the kernel's crypto + NVMe pipeline.
-- Sony has incrementally improved this pipeline (write scheduling, page cache, NVMe queue depth) across firmware releases. On FW 10.00 the kernel saturates Gigabit.
-- This is **not** related to PFS crypto cost alone — if it were, speeds would be constant across all firmware. The scaling pattern proves the bottleneck is kernel I/O scheduling, not encryption.
-
-**External USB storage** (`/mnt/usb0/...`, typically exFAT) bypasses PFS entirely and consistently reaches **~113 MB/s** regardless of firmware version.
-
-**What this means for users:**
-- On older firmware (< 9.00), internal storage writes are kernel-limited. No FTP server (zftpd, ftpsrv, GoldHEN) can exceed these speeds — the limit is in the OS.
-- For maximum speed on older firmware, transfer to **external USB-C storage** instead.
-- On FW 9.00+ the internal storage speed approaches Gigabit saturation.
+Use a separate measurement for `/mnt/usb0` or another filesystem. Keep the same
+file size, verification policy, transport and cache conditions when comparing
+storage paths.
 
 </details>
 

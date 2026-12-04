@@ -1,0 +1,511 @@
+{
+  "schema": 1,
+  "date_utc": "2026-12-04",
+  "file_size_bytes": 500000000,
+  "units": "MB/s, decimal megabytes (1000000 bytes) per second",
+  "total_verified_payload_bytes": 18000000000,
+  "target": "User PS5, Ethernet (user reported), temporary /data file. Model, firmware and PS5 link negotiation not independently recorded.",
+  "client": "Python 3.14.4 on WSL2 Linux. Windows host Realtek PCIe 2.5GbE NIC, 2.5 Gbps negotiated host link; this is not a measurement of the end-to-end link rate.",
+  "timing": "Application transfer command to final FTP completion, including local file I/O and flush; data socket connect and SHA-256 verification excluded.",
+  "limitations": [
+    "Single PS5/client/network sample.",
+    "Python synchronous stripe handling and block framing overhead are part of the measured path; results do not establish maximum server or Rust client throughput.",
+    "No cache clearing or forced console fsync; download immediately follows upload HASH verification.",
+    "Three trials per configuration. Primary four configurations rotated over three rounds; two-connection sweep ran subsequently. Not a fully balanced experiment.",
+    "Loaded payload ELF hash was not independently obtained. Runtime capability discovery and same-instance checks passed."
+  ],
+  "all_upload_and_download_hashes_matched": true,
+  "same_server_instance_across_batches": true,
+  "summary": {
+    "ordinary-stream": {
+      "trials": 3,
+      "upload_MB_s": {
+        "median": 86.84220513701695,
+        "min": 86.45312967245485,
+        "max": 90.28255598847551
+      },
+      "download_MB_s": {
+        "median": 115.60977285187495,
+        "min": 99.54067057134999,
+        "max": 116.11707847610698
+      }
+    },
+    "mc2-stream": {
+      "trials": 3,
+      "upload_MB_s": {
+        "median": 15.340660258079376,
+        "min": 14.738410611228414,
+        "max": 15.352866878947538
+      },
+      "download_MB_s": {
+        "median": 58.415459737231856,
+        "min": 52.189829354839375,
+        "max": 66.75279548468993
+      }
+    },
+    "mc2-block": {
+      "trials": 3,
+      "upload_MB_s": {
+        "median": 12.391161840888476,
+        "min": 12.163026188862007,
+        "max": 12.648181460968827
+      },
+      "download_MB_s": {
+        "median": 65.17215026544697,
+        "min": 59.55517023423836,
+        "max": 69.85247240097947
+      }
+    },
+    "mc4-stream": {
+      "trials": 3,
+      "upload_MB_s": {
+        "median": 18.13739224680198,
+        "min": 18.08746901638885,
+        "max": 18.180215096735058
+      },
+      "download_MB_s": {
+        "median": 34.5551198632878,
+        "min": 32.12362104607843,
+        "max": 40.45115938214701
+      }
+    },
+    "mc4-block": {
+      "trials": 3,
+      "upload_MB_s": {
+        "median": 14.754324358636271,
+        "min": 14.73494908643435,
+        "max": 14.768904097572282
+      },
+      "download_MB_s": {
+        "median": 36.57116888215098,
+        "min": 36.45468996385879,
+        "max": 39.509522628922824
+      }
+    },
+    "mc16-block": {
+      "trials": 3,
+      "upload_MB_s": {
+        "median": 14.71768141034358,
+        "min": 14.688707052122789,
+        "max": 14.735795638865756
+      },
+      "download_MB_s": {
+        "median": 31.915718270266446,
+        "min": 31.859197111078306,
+        "max": 34.91630364005987
+      }
+    }
+  },
+  "batches": [
+    {
+      "started_utc": "2026-12-04T00:37:16.015880+00:00",
+      "ended_utc": "2026-12-04T00:46:24.552560+00:00",
+      "bytes": 500000000,
+      "repetitions": 3,
+      "stripe_bytes": 65536,
+      "network_note": "PS5 Ethernet (user reported); WSL2 Linux client through Windows Realtek PCIe 2.5GbE NIC, 2.5 Gbps negotiated host link; PS5 link speed and switch not queried.",
+      "client_os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+      "python": "3.14.4",
+      "driver": "tools/benchmark_ftp.py",
+      "method": "One random source file. Rotate configuration order each round. Time command through final completion; data sockets connect beforehand. SHA-256 checks excluded. Download immediately follows upload hash check; caches are not cleared and console writes are not explicitly fsynced.",
+      "source_sha256": "ecc6f64aa4529d0ef9420d0bdd5799e70b96119d743a7bfc1ef74395e20d73c1",
+      "results": [
+        {
+          "config": "ordinary-stream",
+          "trial": 1,
+          "connections": 1,
+          "mode": "S",
+          "bytes_per_direction": 500000000,
+          "verified": true,
+          "upload_seconds": 5.5381684149906505,
+          "upload_MB_s": 90.28255598847551,
+          "upload_verification_seconds": 7.588153755990788,
+          "download_seconds": 4.324893887998769,
+          "download_MB_s": 115.60977285187495,
+          "download_verification_seconds": 0.2753832080052234
+        },
+        {
+          "config": "mc4-stream",
+          "trial": 1,
+          "connections": 4,
+          "mode": "S",
+          "bytes_per_direction": 500000000,
+          "verified": true,
+          "upload_seconds": 27.50242487998912,
+          "upload_MB_s": 18.180215096735058,
+          "upload_verification_seconds": 8.17039549999754,
+          "download_seconds": 15.564870451024035,
+          "download_MB_s": 32.12362104607843,
+          "download_verification_seconds": 0.2754818179819267
+        },
+        {
+          "config": "mc4-block",
+          "trial": 1,
+          "connections": 4,
+          "mode": "B",
+          "bytes_per_direction": 500000000,
+          "verified": true,
+          "upload_seconds": 33.8549154830107,
+          "upload_MB_s": 14.768904097572282,
+          "upload_verification_seconds": 8.13749936799286,
+          "download_seconds": 13.71565635301522,
+          "download_MB_s": 36.45468996385879,
+          "download_verification_seconds": 0.29553680098615587
+        },
+        {
+          "config": "mc16-block",
+          "trial": 1,
+          "connections": 16,
+          "mode": "B",
+          "bytes_per_direction": 500000000,
+          "verified": true,
+          "upload_seconds": 33.97274244899745,
+          "upload_MB_s": 14.71768141034358,
+          "upload_verification_seconds": 8.109097773005487,
+          "download_seconds": 15.694055259984452,
+          "download_MB_s": 31.859197111078306,
+          "download_verification_seconds": 0.2801645519793965
+        },
+        {
+          "config": "mc4-stream",
+          "trial": 2,
+          "connections": 4,
+          "mode": "S",
+          "bytes_per_direction": 500000000,
+          "verified": true,
+          "upload_seconds": 27.643447491020197,
+          "upload_MB_s": 18.08746901638885,
+          "upload_verification_seconds": 8.157693190994905,
+          "download_seconds": 12.360585151007399,
+          "download_MB_s": 40.45115938214701,
+          "download_verification_seconds": 0.5134478030086029
+        },
+        {
+          "config": "mc4-block",
+          "trial": 2,
+          "connections": 4,
+          "mode": "B",
+          "bytes_per_direction": 500000000,
+          "verified": true,
+          "upload_seconds": 33.888369799009524,
+          "upload_MB_s": 14.754324358636271,
+          "upload_verification_seconds": 8.125900435989024,
+          "download_seconds": 13.671972083015135,
+          "download_MB_s": 36.57116888215098,
+          "download_verification_seconds": 0.4066050230176188
+        },
+        {
+          "config": "mc16-block",
+          "trial": 2,
+          "connections": 16,
+          "mode": "B",
+          "bytes_per_direction": 500000000,
+          "verified": true,
+          "upload_seconds": 34.03975572701893,
+          "upload_MB_s": 14.688707052122789,
+          "upload_verification_seconds": 8.153097138012527,
+          "download_seconds": 15.666261864011176,
+          "download_MB_s": 31.915718270266446,
+          "download_verification_seconds": 0.557308657997055
+        },
+        {
+          "config": "ordinary-stream",
+          "trial": 2,
+          "connections": 1,
+          "mode": "S",
+          "bytes_per_direction": 500000000,
+          "verified": true,
+          "upload_seconds": 5.757569136010716,
+          "upload_MB_s": 86.84220513701695,
+          "upload_verification_seconds": 8.095771955995588,
+          "download_seconds": 5.023072449985193,
+          "download_MB_s": 99.54067057134999,
+          "download_verification_seconds": 0.42715126802795567
+        },
+        {
+          "config": "mc4-block",
+          "trial": 3,
+          "connections": 4,
+          "mode": "B",
+          "bytes_per_direction": 500000000,
+          "verified": true,
+          "upload_seconds": 33.932930278009735,
+          "upload_MB_s": 14.73494908643435,
+          "upload_verification_seconds": 8.120290041988483,
+          "download_seconds": 12.65517694799928,
+          "download_MB_s": 39.509522628922824,
+          "download_verification_seconds": 0.41782849698211066
+        },
+        {
+          "config": "mc16-block",
+          "trial": 3,
+          "connections": 16,
+          "mode": "B",
+          "bytes_per_direction": 500000000,
+          "verified": true,
+          "upload_seconds": 33.9309808749822,
+          "upload_MB_s": 14.735795638865756,
+          "upload_verification_seconds": 8.15591884200694,
+          "download_seconds": 14.319957953004632,
+          "download_MB_s": 34.91630364005987,
+          "download_verification_seconds": 0.4556979390035849
+        },
+        {
+          "config": "ordinary-stream",
+          "trial": 3,
+          "connections": 1,
+          "mode": "S",
+          "bytes_per_direction": 500000000,
+          "verified": true,
+          "upload_seconds": 5.783480620011687,
+          "upload_MB_s": 86.45312967245485,
+          "upload_verification_seconds": 8.126082700997358,
+          "download_seconds": 4.305998795025516,
+          "download_MB_s": 116.11707847610698,
+          "download_verification_seconds": 0.28016287100035697
+        },
+        {
+          "config": "mc4-stream",
+          "trial": 3,
+          "connections": 4,
+          "mode": "S",
+          "bytes_per_direction": 500000000,
+          "verified": true,
+          "upload_seconds": 27.567358813015744,
+          "upload_MB_s": 18.13739224680198,
+          "upload_verification_seconds": 8.141455749981105,
+          "download_seconds": 14.469635815999936,
+          "download_MB_s": 34.5551198632878,
+          "download_verification_seconds": 0.4529133800242562
+        }
+      ],
+      "summary": {
+        "ordinary-stream": {
+          "trials": 3,
+          "upload_MB_s": {
+            "median": 86.84220513701695,
+            "min": 86.45312967245485,
+            "max": 90.28255598847551
+          },
+          "download_MB_s": {
+            "median": 115.60977285187495,
+            "min": 99.54067057134999,
+            "max": 116.11707847610698
+          }
+        },
+        "mc4-stream": {
+          "trials": 3,
+          "upload_MB_s": {
+            "median": 18.13739224680198,
+            "min": 18.08746901638885,
+            "max": 18.180215096735058
+          },
+          "download_MB_s": {
+            "median": 34.5551198632878,
+            "min": 32.12362104607843,
+            "max": 40.45115938214701
+          }
+        },
+        "mc4-block": {
+          "trials": 3,
+          "upload_MB_s": {
+            "median": 14.754324358636271,
+            "min": 14.73494908643435,
+            "max": 14.768904097572282
+          },
+          "download_MB_s": {
+            "median": 36.57116888215098,
+            "min": 36.45468996385879,
+            "max": 39.509522628922824
+          }
+        },
+        "mc16-block": {
+          "trials": 3,
+          "upload_MB_s": {
+            "median": 14.71768141034358,
+            "min": 14.688707052122789,
+            "max": 14.735795638865756
+          },
+          "download_MB_s": {
+            "median": 31.915718270266446,
+            "min": 31.859197111078306,
+            "max": 34.91630364005987
+          }
+        }
+      },
+      "features": [
+        "SIZE",
+        "MDTM",
+        "REST STREAM",
+        "APPE",
+        "EPSV",
+        "UTF8",
+        "MLSD",
+        "MLST type*;size*;modify*;unix.mode*;",
+        "CPFR",
+        "CPTO",
+        "COPY",
+        "HASH SHA-256*;",
+        "XSHA256",
+        "MC 16",
+        "MODE B",
+        "SITE CHMOD"
+      ],
+      "cleanup": {
+        "temporary_remote_directory_removed": true,
+        "temporary_local_source_and_download_removed": true
+      },
+      "server_instance_unchanged": true
+    },
+    {
+      "started_utc": "2026-12-04T00:46:33.595177+00:00",
+      "ended_utc": "2026-12-04T00:51:55.473873+00:00",
+      "bytes": 500000000,
+      "repetitions": 3,
+      "stripe_bytes": 65536,
+      "network_note": "PS5 Ethernet (user reported); WSL2 Linux client through Windows Realtek PCIe 2.5GbE NIC, 2.5 Gbps negotiated host link; subsequent two-connection sweep, no concurrent benchmark traffic.",
+      "client_os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+      "python": "3.14.4",
+      "driver": "tools/benchmark_ftp.py",
+      "method": "One random source file. Rotate configuration order each round. Time command through final completion; data sockets connect beforehand. SHA-256 checks excluded. Download immediately follows upload hash check; caches are not cleared and console writes are not explicitly fsynced.",
+      "source_sha256": "c2fa4bac7860654c667c31b941ffed4f772b24d1d1323052a3edecf2e7440963",
+      "results": [
+        {
+          "config": "mc2-stream",
+          "trial": 1,
+          "connections": 2,
+          "mode": "S",
+          "bytes_per_direction": 500000000,
+          "verified": true,
+          "upload_seconds": 33.924960648000706,
+          "upload_MB_s": 14.738410611228414,
+          "upload_verification_seconds": 8.254874271020526,
+          "download_seconds": 8.559377983998274,
+          "download_MB_s": 58.415459737231856,
+          "download_verification_seconds": 0.5383018809952773
+        },
+        {
+          "config": "mc2-block",
+          "trial": 1,
+          "connections": 2,
+          "mode": "B",
+          "bytes_per_direction": 500000000,
+          "verified": true,
+          "upload_seconds": 41.108190694998484,
+          "upload_MB_s": 12.163026188862007,
+          "upload_verification_seconds": 8.231782068003668,
+          "download_seconds": 8.395576707000146,
+          "download_MB_s": 59.55517023423836,
+          "download_verification_seconds": 0.40079033898655325
+        },
+        {
+          "config": "mc2-block",
+          "trial": 2,
+          "connections": 2,
+          "mode": "B",
+          "bytes_per_direction": 500000000,
+          "verified": true,
+          "upload_seconds": 40.351341255998705,
+          "upload_MB_s": 12.391161840888476,
+          "upload_verification_seconds": 7.913869962008903,
+          "download_seconds": 7.157942773017567,
+          "download_MB_s": 69.85247240097947,
+          "download_verification_seconds": 0.45325806699111126
+        },
+        {
+          "config": "mc2-stream",
+          "trial": 2,
+          "connections": 2,
+          "mode": "S",
+          "bytes_per_direction": 500000000,
+          "verified": true,
+          "upload_seconds": 32.567207410989795,
+          "upload_MB_s": 15.352866878947538,
+          "upload_verification_seconds": 7.894031139992876,
+          "download_seconds": 9.58041070800391,
+          "download_MB_s": 52.189829354839375,
+          "download_verification_seconds": 0.43314855301287025
+        },
+        {
+          "config": "mc2-stream",
+          "trial": 3,
+          "connections": 2,
+          "mode": "S",
+          "bytes_per_direction": 500000000,
+          "verified": true,
+          "upload_seconds": 32.59312125999713,
+          "upload_MB_s": 15.340660258079376,
+          "upload_verification_seconds": 7.9212743540119845,
+          "download_seconds": 7.49032300998806,
+          "download_MB_s": 66.75279548468993,
+          "download_verification_seconds": 0.419585356983589
+        },
+        {
+          "config": "mc2-block",
+          "trial": 3,
+          "connections": 2,
+          "mode": "B",
+          "bytes_per_direction": 500000000,
+          "verified": true,
+          "upload_seconds": 39.531374651996884,
+          "upload_MB_s": 12.648181460968827,
+          "upload_verification_seconds": 8.14144035798381,
+          "download_seconds": 7.671988693997264,
+          "download_MB_s": 65.17215026544697,
+          "download_verification_seconds": 0.3584137029829435
+        }
+      ],
+      "summary": {
+        "mc2-stream": {
+          "trials": 3,
+          "upload_MB_s": {
+            "median": 15.340660258079376,
+            "min": 14.738410611228414,
+            "max": 15.352866878947538
+          },
+          "download_MB_s": {
+            "median": 58.415459737231856,
+            "min": 52.189829354839375,
+            "max": 66.75279548468993
+          }
+        },
+        "mc2-block": {
+          "trials": 3,
+          "upload_MB_s": {
+            "median": 12.391161840888476,
+            "min": 12.163026188862007,
+            "max": 12.648181460968827
+          },
+          "download_MB_s": {
+            "median": 65.17215026544697,
+            "min": 59.55517023423836,
+            "max": 69.85247240097947
+          }
+        }
+      },
+      "features": [
+        "SIZE",
+        "MDTM",
+        "REST STREAM",
+        "APPE",
+        "EPSV",
+        "UTF8",
+        "MLSD",
+        "MLST type*;size*;modify*;unix.mode*;",
+        "CPFR",
+        "CPTO",
+        "COPY",
+        "HASH SHA-256*;",
+        "XSHA256",
+        "MC 16",
+        "MODE B",
+        "SITE CHMOD"
+      ],
+      "cleanup": {
+        "temporary_remote_directory_removed": true,
+        "temporary_local_source_and_download_removed": true
+      },
+      "server_instance_unchanged": true
+    }
+  ]
+}
