@@ -8,7 +8,7 @@ on:
       version:
         description: Stable version matching zftpc/Cargo.toml (without v)
         required: true
-        default: '0.1.1'
+        default: '0.1.2'
       draft:
         description: Keep release as a draft for review
         type: boolean

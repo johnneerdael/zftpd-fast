@@ -27,10 +27,10 @@ a separate workflow also handles publishing a draft later through GitHub.
 ## Windows: Chocolatey
 
 Download the release's `zftpc.VERSION.nupkg` into an otherwise empty directory.
-From an elevated PowerShell in that directory, for example for version 0.1.1:
+From an elevated PowerShell in that directory, for example for version 0.1.2:
 
 ```powershell
-choco install zftpc --version 0.1.1 --source . -y
+choco install zftpc --version 0.1.2 --source . -y
 zftpc --help
 ```
 
@@ -63,9 +63,9 @@ Select `amd64` / `x86_64` for Intel/AMD or `arm64` / `aarch64` for ARM64.
 Download the matching release package, verify it against `SHA256SUMS`, then:
 
 ```sh
-sudo apt install ./zftpc_0.1.1_amd64.deb
+sudo apt install ./zftpc_0.1.2_amd64.deb
 # Fedora / RHEL family:
-sudo dnf install ./zftpc-0.1.1-1.x86_64.rpm
+sudo dnf install ./zftpc-0.1.2-1.x86_64.rpm
 ```
 
 Both packages install `/usr/bin/zftpc` and license documentation. The binary is
