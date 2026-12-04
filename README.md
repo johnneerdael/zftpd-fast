@@ -125,6 +125,11 @@ final round; the host was not isolated from other workloads.
 [Original baseline](docs/benchmarks/2026-12-04-ps5-500mb.json) ·
 [Reproducible benchmark driver](tools/benchmark_ftp.py)
 
+The exact published 0.1.2 ELF also passed all 15 console functional checks and
+one additional 500 MB upload/download trial each for ordinary FTP and two-/four-connection
+Mode B. The public Linux client passed a verified upload/download smoke check.
+[Release artifact hashes and hardware verification](docs/benchmarks/2026-12-04-release-0.1.2-check.json).
+
 ```sh
 python3 tools/benchmark_ftp.py --host YOUR_PS5_IP --port 2120 \
   --bytes 500000000 --repeat 3 --output build/benchmark-500mb.json

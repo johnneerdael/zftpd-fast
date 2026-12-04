@@ -1,0 +1,162 @@
+{
+  "schema": 1,
+  "release": "https://github.com/johnneerdael/zftpd-fast/releases/tag/zftpc-v0.1.2",
+  "source_commit": "05971ad72b8b0e604573f3b89efeab52d2fc6049",
+  "artifact_sha256": {
+    "elf": "208c1032bf1c23fec78354131477121e8fdbcd77181c35b113181abd58e885de",
+    "bin": "9cb7e111df2816477b1a3543d8b42a8c7514fbcbd353334520d8de6623275c1f"
+  },
+  "all_18_public_assets_downloaded_and_checksums_verified": true,
+  "latest_stable_payload_urls_verified": true,
+  "console_payload_matches_public_release": true,
+  "functional": {
+    "passed": 15,
+    "failed": 0,
+    "raw_byte_checked_roundtrips": 52,
+    "checks": [
+      {
+        "check": "standard_SHA256_vectors_and_raw_bytes",
+        "ok": true
+      },
+      {
+        "check": "metadata_rename_append_copy",
+        "ok": true
+      },
+      {
+        "check": "protocol_error_handling",
+        "ok": true
+      },
+      {
+        "check": "MC4_tiny_stripes_S",
+        "ok": true
+      },
+      {
+        "check": "MC4_boundaries_S",
+        "ok": true
+      },
+      {
+        "check": "MC16_S",
+        "ok": true
+      },
+      {
+        "check": "MC4_tiny_stripes_B",
+        "ok": true
+      },
+      {
+        "check": "MC4_boundaries_B",
+        "ok": true
+      },
+      {
+        "check": "MC16_B",
+        "ok": true
+      },
+      {
+        "check": "ordinary_single_connection_Mode_B",
+        "ok": true
+      },
+      {
+        "check": "8MiB_throughput_MC0_MODE_S",
+        "ok": true
+      },
+      {
+        "check": "8MiB_throughput_MC4_MODE_S",
+        "ok": true
+      },
+      {
+        "check": "8MiB_throughput_MC4_MODE_B",
+        "ok": true
+      },
+      {
+        "check": "released_zftpc_resume_and_persistent_batch",
+        "ok": true
+      },
+      {
+        "check": "cleanup_temporary_remote_files",
+        "ok": true
+      }
+    ]
+  },
+  "benchmark": {
+    "started_utc": "2026-12-04T01:29:11.635115+00:00",
+    "ended_utc": "2026-12-04T01:30:23.093512+00:00",
+    "bytes": 500000000,
+    "repetitions": 1,
+    "stripe_bytes": 65536,
+    "method": "One random source file. Rotate configuration order each round. Time command through final completion; data sockets connect beforehand. SHA-256 checks excluded. Download immediately follows upload hash check; caches are not cleared and console writes are not explicitly fsynced.",
+    "source_sha256": "714dc0c227a321b737e09bd1030f7f94cd5484884b70820e63b6a36256b62aa1",
+    "results": [
+      {
+        "config": "ordinary-stream",
+        "trial": 1,
+        "connections": 1,
+        "mode": "S",
+        "bytes_per_direction": 500000000,
+        "verified": true,
+        "upload_seconds": 5.565149681002367,
+        "upload_MB_s": 89.84484311479336,
+        "upload_verification_seconds": 7.610958639008459,
+        "download_seconds": 4.823598593997303,
+        "download_MB_s": 103.65704986775265,
+        "download_verification_seconds": 0.5152796079928521
+      },
+      {
+        "config": "mc2-block",
+        "trial": 1,
+        "connections": 2,
+        "mode": "B",
+        "bytes_per_direction": 500000000,
+        "verified": true,
+        "upload_seconds": 4.546578262001276,
+        "upload_MB_s": 109.97281278072931,
+        "upload_verification_seconds": 7.692459220997989,
+        "download_seconds": 8.599505553982453,
+        "download_MB_s": 58.14287773422609,
+        "download_verification_seconds": 0.3217309710162226
+      },
+      {
+        "config": "mc4-block",
+        "trial": 1,
+        "connections": 4,
+        "mode": "B",
+        "bytes_per_direction": 500000000,
+        "verified": true,
+        "upload_seconds": 4.3757000109762885,
+        "upload_MB_s": 114.26743121003902,
+        "upload_verification_seconds": 7.622865090990672,
+        "download_seconds": 15.602105431986274,
+        "download_MB_s": 32.0469568789695,
+        "download_verification_seconds": 0.30803408098290674
+      }
+    ]
+  },
+  "public_native_client_smoke": {
+    "client": "Public 0.1.2 Linux x64 musl",
+    "mode": "B",
+    "connections": 4,
+    "operations": [
+      {
+        "ok": true,
+        "operation": "put",
+        "bytes": 1048576,
+        "sha256": "96bc570b86cb885f551fd8a0ed52f04a3b1cac8ddc0ea7eeccf9e6e73caa684b",
+        "verified": true
+      },
+      {
+        "ok": true,
+        "operation": "get",
+        "bytes": 1048576,
+        "sha256": "96bc570b86cb885f551fd8a0ed52f04a3b1cac8ddc0ea7eeccf9e6e73caa684b",
+        "verified": true
+      }
+    ],
+    "temporary_remote_and_local_files_removed": true,
+    "obsolete_staged_payload_removed": true
+  },
+  "limitations": [
+    "One additional trial each for ordinary FTP and two-/four-connection Mode B; this validates the released binary and does not replace the three-trial comparison.",
+    "Same non-isolated WSL host, caches and durability limitations as the main comparison."
+  ],
+  "benchmark_server_instance_unchanged": true,
+  "benchmark_temporary_files_removed": true,
+  "total_verified_large_file_payload_bytes": 3000000000
+}
